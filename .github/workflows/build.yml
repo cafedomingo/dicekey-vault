@@ -16,8 +16,7 @@ concurrency:
 
 jobs:
   lint:
-    # SwiftLint's Linux binary links libxml2.so.2, which ubuntu-26.04 no longer ships.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -25,7 +24,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: $/.github/actions/build-tools
       - name: Install linters
         run: |
           python3 -m venv "$RUNNER_TEMP/lint"
@@ -34,8 +32,20 @@ jobs:
       - name: swift-format
         # Not scripts: swift-format folds the comments after a shebang into it, a line per run.
         run: swift format lint --strict --recursive DiceKeyVault Packages Tests BuildTools/Package.swift
+      # SwiftLint's release binary links libxml2.so.2, which Ubuntu 26.04 doesn't ship; the image
+      # carries its own. Dependabot doesn't update docker:// references, so the next step holds the
+      # tag to the BuildTools pin that the unused-code job runs.
       - name: SwiftLint
-        run: swiftlint lint --strict --reporter github-actions-logging
+        uses: docker://ghcr.io/realm/swiftlint:0.65.1@sha256:f47e083201e47a136cda5ae847595bfe00226c444ca226fa74fa5dc648a9b057
+        with:
+          args: lint --strict --reporter github-actions-logging
+      - name: SwiftLint version
+        run: |
+          version=$(jq --raw-output '.pins[] | select(.identity == "swiftlintplugins") | .state.version' BuildTools/Package.resolved)
+          if ! grep --quiet --fixed-strings "docker://ghcr.io/realm/swiftlint:$version@" .github/workflows/build.yml; then
+            echo "::error file=.github/workflows/build.yml::The SwiftLint image must match BuildTools' SwiftLint $version"
+            exit 1
+          fi
       - name: ruff check
         run: ruff check --output-format github scripts
       - name: ruff format
