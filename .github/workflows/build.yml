@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    # SwiftLint's Linux binary links libxml2.so.2, which ubuntu-26.04 no longer ships.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
