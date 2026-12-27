@@ -1,3 +1,3 @@
 # Python dependencies of scripts/.
-cryptography==50.0.2
+cryptography==51.0.1
 mnemonic==0.21
